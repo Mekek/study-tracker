@@ -10,12 +10,14 @@ html, body { margin:0; padding:0; min-height:100%; font-family:'Poppins',sans-se
 body { background: radial-gradient(circle at 20% 30%, #6dd5fa, #2980b9 40%, #1c1c1c 100%); background-attachment: fixed; background-size:100% 100%; }
 h1 { text-align:center; margin:25px 0 10px; font-size:2.2em; text-shadow:0 0 15px rgba(255,255,255,0.4); }
 .container { width:90%; max-width:950px; margin:0 auto 40px; background:rgba(0,0,0,0.35); backdrop-filter: blur(10px); border-radius:20px; padding:25px 35px; box-shadow:0 0 30px rgba(0,0,0,0.5); }
-.progress-container { text-align:center; margin-bottom:30px; }
+.progress-container { text-align:center; margin-bottom:30px; display:grid; gap:18px; }
+.progress-card { background:rgba(255,255,255,0.08); border-radius:10px; padding:14px 16px; }
 .progress-bar { width:100%; height:25px; background:rgba(255,255,255,0.2); border-radius:10px; overflow:hidden; margin-top:10px; }
 .progress-fill { height:100%; background:linear-gradient(90deg,#76ff03,#00e676); width:0%; border-radius:10px; transition: width 0.6s ease, background 0.6s ease; }
 .stats { display:flex; justify-content:space-between; margin-bottom:10px; font-size:1.1em; }
 .discipline { margin-bottom:20px; background:rgba(255,255,255,0.08); padding:10px 15px; border-radius:10px; }
 .discipline h3 { margin-bottom:8px; font-weight:600; }
+.section-title { margin:28px 0 16px; font-size:1.7em; text-align:center; text-shadow:0 0 12px rgba(255,255,255,0.35); }
 .discipline-checkpoints { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:10px 12px; }
 .checkpoint { display:flex; align-items:center; gap:6px; }
 .checkpoint input:checked + label { text-decoration: line-through; color:#ccc; }
@@ -29,46 +31,117 @@ h1 { text-align:center; margin:25px 0 10px; font-size:2.2em; text-shadow:0 0 15p
 <div class="container">
   <div class="progress-container">
     <div id="speed">Требуемая скорость закрытия — 0 дней/точку</div>
-    <div class="stats"><span>Прогресс:</span><span id="percent">0%</span></div>
-    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-card">
+      <div class="stats"><span>Прогресс семестра:</span><span id="semester-percent">0%</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="semester-progress-fill"></div></div>
+    </div>
+    <div class="progress-card">
+      <div class="stats"><span>Прогресс диплома:</span><span id="diploma-percent">0%</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="diploma-progress-fill"></div></div>
+    </div>
+    <div class="progress-card">
+      <div class="stats"><span>Прогресс окончания университета:</span><span id="university-percent">0%</span></div>
+      <div class="progress-bar"><div class="progress-fill" id="university-progress-fill"></div></div>
+    </div>
   </div>
   <div id="disciplines"></div>
+  <h2 class="section-title">Диплом</h2>
+  <div id="diploma"></div>
 </div>
 
 <script>
 // ------------------ ДАТЫ ------------------
-const START_OF_SEMESTER = new Date("2026-02-01T00:00:00");
-const END_OF_SESSION = new Date("2026-06-30T23:59:59");
+const START_OF_SEMESTER = new Date("2026-09-01T00:00:00");
+const END_OF_SESSION = new Date("2026-12-31T23:59:59");
+
+// ------------------ ВЕСА ------------------
+const COMPLETED_SEMESTERS = 6;
+const CURRENT_SEMESTER_WEIGHT = 1;
+const DIPLOMA_UNIVERSITY_WEIGHT = 0.25;
+const FINAL_SEMESTER_WEIGHT = 0.75;
+const TOTAL_UNIVERSITY_WEIGHT = 8;
 
 // ------------------ ДАННЫЕ ------------------
 const disciplines = {
-  "Компьютерное зрение": [
-    "Онлайн курс — Раздел 1","Онлайн курс — Раздел 2","Онлайн курс — Раздел 3",
-    "Онлайн курс — Раздел 4","Онлайн курс — Раздел 5","Зачет"
+  "Технологии нейросетевых вычислений": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","ЛР 6","Зачет"
   ],
-  "Компьютерные сети": ["ДЗ 1","ЛР 1","ЛР 2","ЛР 3","ЛР 4","Т1","Т2","Т3","ТИт"],
-  "Нейротехнологии и аффективные вычисления": [
-    { label: "Рубежная работа 1", weight: 10 },
-    { label: "Рубежная работа 2", weight: 10 },
-    { label: "Проект: исследование", weight: 8 },
-    { label: "Проект: Прототип", weight: 8 },
-    { label: "Проект: улучшенный прототип", weight: 8 },
-    { label: "Проект: финальное решение", weight: 8 },
-    { label: "Проект: Защита", weight: 8 },
-    { label: "ЛР 1", weight: 10 },
-    { label: "ЛР 2", weight: 10 }
+  "Работа с нейроинтерфейсами": [
+    "Задание 1 (до 18 сентября)","Задание 2","Задание 3","Экзамен"
   ],
-  "Программирование встроенных систем": ["Проект (ТЗ)","Проект (реализация)","Проект (доработка)"],
-  "Сетевые технологии интернета вещей": [
-    "Проект (ТЗ)","Проект (получить компоненты)","Проект (собрать компоненты)",
-    "Проект (Собрать прототип)","Проект (Запрограммировать)","Проект (Собрать финальное устройство)"
+  "Теория надежности": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","Зачет"
   ],
-  "САПР": ["ДЗ 1","ДЗ 2","Тест","Экзамен"],
-  "Стартап-трек": Array.from({length:10}, (_,i)=>`Посещение ${i+1}`),
-  "ТПО (Тестирование ПО)": ["ЛР 1","ЛР 2","ЛР 3","ЛР 4","Рубежная работа"],
-  "Физическая культура и спорт": Array.from({length:20}, (_,i)=>`Посещение ${i+1}`),
-  "Философия": [...Array.from({length:10}, (_,i)=>`Посещение ${i+1}`), "Экзамен", "Проектная работа", "Текст 1", "Тест 2"],
-  "Английский язык": Array.from({length:19}, (_,i)=>`Посещение ${i+1}`)
+  "Метрология, стандартизация и сертификация": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","Реферат",
+    ...Array.from({length:8}, (_,i)=>`Посещение ${i+1}`),
+    "Тестирование 1","Тестирование 2"
+  ],
+  "Высокопроизводительные системы": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","Рубежная работа"
+  ],
+  "Проектирование вычислительных систем": [
+    "ЛР 1 — демонстрация","ЛР 1 — защита",
+    "ЛР 2 — демонстрация","ЛР 2 — защита",
+    "ЛР 3 — демонстрация","ЛР 3 — защита",
+    "ЛР 4 — демонстрация","ЛР 4 — защита",
+    "Экзамен"
+  ],
+  "Распределенные вычисления": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5"
+  ],
+  "Информационная безопасность": [
+    ...Array.from({length:8}, (_,i)=>`Практическое занятие ${i+1}`),
+    "Рубежная работа 1","Рубежная работа 2","Зачет"
+  ],
+  "Системы на кристалле": [
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","Экзамен"
+  ]
+};
+
+const diploma = {
+  "1. Подготовка проекта": [
+    { label: "Определиться с идеей диплома", checked: true },
+    { label: "Сформулировать тему ВКР", checked: true },
+    { label: "Определить цель, задачи и основную гипотезу", checked: true },
+    { label: "Продумать общую архитектуру системы", checked: true },
+    "Согласовать окончательную тему и план работы с научным руководителем"
+  ],
+  "2. Подготовка аппаратной части": [
+    "Определиться с окончательным списком комплектующих",
+    "Заказать все необходимые комплектующие",
+    "Проверить полученные компоненты",
+    "Собрать квадрокоптер",
+    "Настроить полётный контроллер и управление",
+    "Подключить внешний акселерометр и микроконтроллер",
+    "Проверить работу всей аппаратной системы"
+  ],
+  "3. Получение данных": [
+    "Настроить запись вибраций и оборотов двигателей",
+    "Провести первые тестовые измерения",
+    "Проверить, видны ли вибрации двигателей в полученных данных",
+    "Определить оптимальное место установки внешнего акселерометра",
+    "Разработать способ создания контролируемой аномалии",
+    "Собрать набор экспериментальных данных для нормального и аномального состояния"
+  ],
+  "4. Разработка метода": [
+    "Написать программу обработки полученных данных",
+    "Реализовать анализ вибраций по частотам",
+    "Реализовать обнаружение аномалии",
+    "Реализовать определение проблемной винтомоторной группы",
+    "Сравнить несколько способов анализа",
+    "Выбрать лучший метод и оценить его точность",
+    "При возможности перенести алгоритм на ESP32"
+  ],
+  "5. Завершение диплома": [
+    "Провести финальную серию экспериментов",
+    "Подготовить итоговые графики и результаты",
+    "Написать текст ВКР",
+    "Отправить работу научному руководителю и внести исправления",
+    "Подготовить презентацию и демонстрацию",
+    "Провести репетицию защиты",
+    "Защитить диплом"
+  ]
 };
 
 // ------------------ УНИКАЛЬНЫЕ ID ------------------
@@ -86,7 +159,7 @@ function makeId(text){
 }
 
 // ------------------ LOCAL STORAGE ------------------
-const STORAGE_KEY = "trackerState_v5";
+const STORAGE_KEY = "trackerState_4course_semester1_v1";
 
 function saveState(){
   const obj = {};
@@ -101,24 +174,40 @@ function loadState(){
 
 // ------------------ РЕНДЕР ------------------
 const container = document.getElementById("disciplines");
+const diplomaContainer = document.getElementById("diploma");
 
 function render(){
   const saved = loadState();
   container.innerHTML = "";
-  for(const [disc, items] of Object.entries(disciplines)){
+  diplomaContainer.innerHTML = "";
+  renderGroup(container, disciplines, saved);
+  renderGroup(diplomaContainer, diploma, saved);
+  calculateProgress();
+}
+
+function renderGroup(parent, group, saved){
+  for(const [disc, items] of Object.entries(group)){
     const block = document.createElement("div"); block.className = "discipline";
     const title = document.createElement("h3"); title.textContent = disc; block.appendChild(title);
 
     const grid = document.createElement("div"); grid.className = "discipline-checkpoints";
     const baseId = makeId(disc);
 
+    if(items.length === 0){
+      const empty = document.createElement("div");
+      empty.className = "checkpoint";
+      empty.textContent = "Этапы пока не добавлены";
+      grid.appendChild(empty);
+    }
+
     items.forEach((item, idx) => {
       const labelText = typeof item === "string" ? item : item.label;
+      const defaultChecked = typeof item === "string" ? false : !!item.checked;
       const id = `${baseId}-${idx}`;
 
       const wrapper = document.createElement("div"); wrapper.className = "checkpoint";
       const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.id = id;
-      checkbox.checked = !!saved[id];
+      checkbox.checked = Object.prototype.hasOwnProperty.call(saved, id) ? !!saved[id] : defaultChecked;
       checkbox.addEventListener("change", ()=>{ saveState(); calculateProgress(); });
 
       const label = document.createElement("label"); label.htmlFor = id; label.textContent = labelText;
@@ -126,44 +215,30 @@ function render(){
       wrapper.appendChild(checkbox); wrapper.appendChild(label); grid.appendChild(wrapper);
     });
 
-    block.appendChild(grid); container.appendChild(block);
+    block.appendChild(grid); parent.appendChild(block);
   }
-  calculateProgress();
 }
 
 // ------------------ ПРОГРЕСС + ГРАДИЕНТ ------------------
 function calculateProgress(){
   const now = new Date();
-  const disciplineNames = Object.keys(disciplines);
-  const disciplineWeight = 100 / disciplineNames.length;
+  const subjectsProgress = calculateGroupProgress(disciplines);
+  const diplomaProgress = calculateGroupProgress(diploma);
+  const semesterProgress = subjectsProgress.percent;
+  const universityProgress = (
+    (
+      COMPLETED_SEMESTERS +
+      (semesterProgress / 100) * CURRENT_SEMESTER_WEIGHT +
+      (diplomaProgress.percent / 100) * DIPLOMA_UNIVERSITY_WEIGHT
+    ) / TOTAL_UNIVERSITY_WEIGHT
+  ) * 100;
 
-  let totalProgress = 0;
-  let uncheckedCount = 0;
-  let totalPoints = 0;
+  const uncheckedCount = subjectsProgress.uncheckedCount + diplomaProgress.uncheckedCount * 0.5;
+  const totalPoints = subjectsProgress.totalPoints + diplomaProgress.totalPoints * 0.5;
 
-  for(const [disc, items] of Object.entries(disciplines)){
-    const normalized = items.map(it => typeof it === "string" ? {label: it, weight:1} : it);
-    const totalWeight = normalized.reduce((s,c)=>s+c.weight,0);
-    let checkedWeight = 0;
-    const baseId = makeId(disc);
-
-    normalized.forEach((cp, idx) => {
-      const id = `${baseId}-${idx}`;
-      const el = document.getElementById(id);
-      // на всякий случай — защищаемся от несуществующих элементов
-      const checked = el ? el.checked : false;
-      totalPoints++;
-      if(checked) checkedWeight += cp.weight;
-      else uncheckedCount++;
-    });
-
-    const fraction = totalWeight > 0 ? (checkedWeight / totalWeight) : 0;
-    totalProgress += fraction * disciplineWeight;
-  }
-
-  totalProgress = Math.max(0, Math.min(100, totalProgress));
-  document.getElementById("percent").textContent = totalProgress.toFixed(1) + "%";
-  document.getElementById("progress-fill").style.width = totalProgress + "%";
+  updateProgressBar("semester", semesterProgress);
+  updateProgressBar("diploma", diplomaProgress.percent);
+  updateProgressBar("university", universityProgress);
 
   // скорость
   const diffDays = Math.ceil((END_OF_SESSION - now)/(1000*60*60*24));
@@ -195,10 +270,51 @@ function calculateProgress(){
 
   document.body.style.background = `radial-gradient(circle at 20% 30%, ${main}, ${mid} 40%, #1c1c1c 100%)`;
 
-  const bar = document.getElementById("progress-fill");
-  if (stress > 0.6) bar.style.background = "linear-gradient(90deg, #ff5252, #ff1744)";
-  else if (stress > 0.3) bar.style.background = "linear-gradient(90deg, #ffb347, #ff7043)";
-  else bar.style.background = "linear-gradient(90deg,#76ff03,#00e676)";
+  const semesterBar = document.getElementById("semester-progress-fill");
+  if (stress > 0.6) semesterBar.style.background = "linear-gradient(90deg, #ff5252, #ff1744)";
+  else if (stress > 0.3) semesterBar.style.background = "linear-gradient(90deg, #ffb347, #ff7043)";
+  else semesterBar.style.background = "linear-gradient(90deg,#76ff03,#00e676)";
+}
+
+function calculateGroupProgress(group){
+  const disciplineNames = Object.keys(group);
+  const disciplineWeight = disciplineNames.length > 0 ? 100 / disciplineNames.length : 0;
+
+  let progress = 0;
+  let uncheckedCount = 0;
+  let totalPoints = 0;
+
+  for(const [disc, items] of Object.entries(group)){
+    const normalized = items.map(it => typeof it === "string" ? {label: it, weight:1} : it);
+    const totalWeight = normalized.reduce((s,c)=>s+c.weight,0);
+    let checkedWeight = 0;
+    const baseId = makeId(disc);
+
+    normalized.forEach((cp, idx) => {
+      const id = `${baseId}-${idx}`;
+      const el = document.getElementById(id);
+      // на всякий случай — защищаемся от несуществующих элементов
+      const checked = el ? el.checked : false;
+      totalPoints++;
+      if(checked) checkedWeight += cp.weight;
+      else uncheckedCount++;
+    });
+
+    const fraction = totalWeight > 0 ? (checkedWeight / totalWeight) : 0;
+    progress += fraction * disciplineWeight;
+  }
+
+  return {
+    percent: Math.max(0, Math.min(100, progress)),
+    uncheckedCount,
+    totalPoints
+  };
+}
+
+function updateProgressBar(type, value){
+  const percent = Math.max(0, Math.min(100, value));
+  document.getElementById(`${type}-percent`).textContent = percent.toFixed(1) + "%";
+  document.getElementById(`${type}-progress-fill`).style.width = percent + "%";
 }
 
 // ------------------ ТАЙМЕР ------------------

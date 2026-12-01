@@ -67,10 +67,10 @@ const disciplines = {
     "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","ЛР 6","Зачет"
   ],
   "Работа с нейроинтерфейсами": [
-    "Задание 1 (до 18 сентября)","Задание 2","Задание 3","Экзамен"
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","ЛР 6","Экзамен"
   ],
   "Теория надежности": [
-    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","Зачет"
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","ЛР 6","Зачет"
   ],
   "Метрология, стандартизация и сертификация": [
     "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5","Реферат",
@@ -91,7 +91,7 @@ const disciplines = {
     "ЛР 1","ЛР 2","ЛР 3","ЛР 4","ЛР 5"
   ],
   "Информационная безопасность": [
-    ...Array.from({length:8}, (_,i)=>`Практическое занятие ${i+1}`),
+    "ЛР 1","ЛР 2","ЛР 3","ЛР 4",
     "Рубежная работа 1","Рубежная работа 2","Зачет"
   ],
   "Системы на кристалле": [
@@ -285,7 +285,16 @@ function calculateGroupProgress(group){
   let totalPoints = 0;
 
   for(const [disc, items] of Object.entries(group)){
-    const normalized = items.map(it => typeof it === "string" ? {label: it, weight:1} : it);
+    // У любой контрольной точки всегда должен быть числовой вес.
+    // Раньше объекты без weight давали NaN и ломали весь прогресс группы.
+    const normalized = items.map(it => {
+      const checkpoint = typeof it === "string" ? {label: it} : it;
+      const weight = Number(checkpoint.weight);
+      return {
+        ...checkpoint,
+        weight: Number.isFinite(weight) && weight > 0 ? weight : 1
+      };
+    });
     const totalWeight = normalized.reduce((s,c)=>s+c.weight,0);
     let checkedWeight = 0;
     const baseId = makeId(disc);
